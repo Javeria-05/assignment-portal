@@ -12,6 +12,7 @@ pipeline {
     environment {
         IMAGE_TAG = "${BUILD_NUMBER}"
         IMAGE = "assignment-portal:${BUILD_NUMBER}"
+        HUB_IMAGE = "javeria05/assignment-portal"
         DOCKER_TEST = "portal-docker-test-${BUILD_NUMBER}"
         COMPOSE_TEST = "portal-compose-test-${BUILD_NUMBER}"
     }
@@ -51,6 +52,23 @@ pipeline {
                 always {
                     sh 'docker cp $COMPOSE_TEST:/tmp/compose-tests.xml reports/ || true'
                     sh 'docker rm -f $COMPOSE_TEST || true'
+                }
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
+                    sh 'set +x; echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin'
+                }
+                sh 'docker tag $IMAGE $HUB_IMAGE:$GIT_COMMIT'
+                retry(3) {
+                    sh 'docker push $HUB_IMAGE:$GIT_COMMIT'
+                }
+            }
+            post {
+                always {
+                    sh 'docker logout || true'
                 }
             }
         }
