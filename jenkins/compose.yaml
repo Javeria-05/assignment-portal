@@ -1,0 +1,16 @@
+name: portal-jenkins
+
+services:
+  jenkins:
+    build: .
+    image: portal-jenkins:local
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  jenkins-home:
+    name: portal-jenkins-home

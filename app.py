@@ -5,6 +5,8 @@ from urllib.parse import urlparse
 
 from flask import Flask, render_template, request
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 def is_valid_url(url):
     if " " in url:
@@ -15,9 +17,8 @@ def is_valid_url(url):
 
 def create_app(data_file=None):
     app = Flask(__name__)
-    app.config["DATA_FILE"] = data_file or os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "submissions.json"
-    )
+    data_dir = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "data"))
+    app.config["DATA_FILE"] = data_file or os.path.join(data_dir, "submissions.json")
 
     def load():
         path = app.config["DATA_FILE"]
@@ -27,6 +28,7 @@ def create_app(data_file=None):
             return json.load(f)
 
     def save(items):
+        os.makedirs(os.path.dirname(app.config["DATA_FILE"]), exist_ok=True)
         with open(app.config["DATA_FILE"], "w", encoding="utf-8") as f:
             json.dump(items, f, indent=2)
 
@@ -70,4 +72,5 @@ def create_app(data_file=None):
 
 
 if __name__ == "__main__":
-    create_app().run(debug=True)
+    port = int(os.environ.get("PORT", "5000"))
+    create_app().run(host="0.0.0.0", port=port)
