@@ -6,6 +6,8 @@ __pycache__
 *.pyc
 venv
 data
+docs
+jenkins
 submissions.json
 report.xml
 report.json
@@ -15,5 +17,7 @@ receiver
 scripts
 site
 Dockerfile
+Jenkinsfile
+compose.yaml
 .dockerignore
 README.md

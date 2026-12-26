@@ -1,289 +1,183 @@
-# Assignment Submission Portal with Automated Testing
+# Assignment Submission Portal
 
-[![CI](https://github.com/Javeria-05/assignment-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/Javeria-05/assignment-portal/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Flask](https://img.shields.io/badge/flask-web%20app-lightgrey)
-![Tests](https://img.shields.io/badge/tests-pytest-green)
+Containerised CI for the assignment submission portal, built with Docker, Docker Compose and Jenkins.
 
-A simple assignment submission portal where every code change is **tested automatically**. On every push, a GitHub Actions pipeline runs the tests, builds a JSON test report and sends it to a **local HTTP receiver**, which saves it as `test-report.json` on the developer's computer. The pipeline can also email the report and publish a static demo to GitHub Pages when all tests pass.
-
-> **CSC418 DevOps - Lab Midterm Examination**
-> Student: Javeria Irum (FA23-BSE-063)
+> **CSC418 DevOps - Lab Final Examination**
+> Javeria Irum (FA23-BSE-063)
 
 | | |
 |---|---|
 | **Repository** | https://github.com/Javeria-05/assignment-portal |
-| **Live demo (GitHub Pages)** | https://javeria-05.github.io/assignment-portal/ |
+| **Docker Hub** | https://hub.docker.com/r/javeria05/assignment-portal |
+| **Example image** | `javeria05/assignment-portal:2e44816cfdc6d36c9c7276a39d30cdc650e7482f` |
 
----
+## Overview
 
-## Table of Contents
+Students submit their name, registration number, assignment title and URL. Valid submissions are saved in a JSON file inside one data directory and listed on the same page.
 
-1. [Features](#features)
-2. [How It Works](#how-it-works)
-3. [Tech Stack](#tech-stack)
-4. [Project Structure](#project-structure)
-5. [Getting Started](#getting-started)
-6. [Running the Tests](#running-the-tests)
-7. [Starting the Report Receiver](#starting-the-report-receiver)
-8. [CI Pipeline](#ci-pipeline)
-9. [Self-Hosted Runner Setup](#self-hosted-runner-setup)
-10. [Test Report Format](#test-report-format)
-11. [Bonus Features](#bonus-features)
-12. [Demo Workflow](#demo-workflow)
-13. [Troubleshooting](#troubleshooting)
-
----
-
-## Features
-
-- Students enter their **name, registration number, assignment title and submission URL**.
-- **Validation** of all required fields and of the URL (`http` or `https` with a host).
-- Valid submissions are **saved** (JSON file) and shown in a **list** on the same page.
-- **Automated tests** (pytest) run on every push.
-- A failing test **fails the pipeline**.
-- The **test report is sent automatically** to a local receiver for both passing and failing runs and saved as `test-report.json`.
-- **Bonus:** email report after every run, and conditional deployment of a static demo to GitHub Pages.
-
-## How It Works
-
-```mermaid
-flowchart LR
-    A[git push] --> B[GitHub Actions]
-    B --> C[Self-hosted runner<br/>on local machine]
-    C --> D[pytest runs the tests]
-    D --> E[send_report.py<br/>builds JSON report]
-    E --> F[Local receiver<br/>127.0.0.1:9000]
-    F --> G[(receiver/test-report.json)]
-    E --> H[Email report]
-    D -- all tests pass, main branch --> I[Deploy to GitHub Pages]
-    D -- any test fails --> J[Pipeline fails<br/>deploy skipped]
-```
-
-A GitHub-hosted runner's `localhost` refers to the runner itself, not to your computer. To reach the receiver on `localhost`, the CI job runs on a **self-hosted runner installed on the local machine**.
-
-## Tech Stack
-
-| Component | Technology |
-|---|---|
-| Application | Python 3, Flask |
-| Storage | JSON file (`submissions.json`) |
-| Tests | pytest (JUnit XML output) |
-| CI | GitHub Actions, self-hosted runner (Windows) |
-| Report receiver | Python `http.server` |
-| Static demo | HTML, CSS, JavaScript on GitHub Pages |
-| Email | SMTP (Gmail), credentials in GitHub secrets |
-
-## Project Structure
-
-```
-assignment-portal/
-├── app.py                      # Flask app: validation, saving, listing
-├── templates/
-│   └── index.html              # Portal page
-├── static/
-│   └── style.css               # Portal styling
-├── tests/
-│   └── test_app.py             # Automated test cases
-├── receiver/
-│   └── receiver.py             # Local HTTP receiver -> test-report.json
-├── scripts/
-│   └── send_report.py          # Builds the JSON report and POSTs it
-├── site/
-│   ├── index.html              # Static demo for GitHub Pages
-│   └── style.css
-├── .github/workflows/
-│   └── ci.yml                  # CI pipeline
-├── requirements.txt
-├── pytest.ini
-└── README.md
-```
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.10 or newer
-- Git
-- A GitHub account (for the CI pipeline)
-
-### Install and run the application
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/Javeria-05/assignment-portal.git
-cd assignment-portal
-
-# 2. (Optional) create a virtual environment
-python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # Linux / macOS
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Run the application
-python app.py
-```
-
-Open **http://127.0.0.1:5000** in the browser.
-
-### Using the portal
-
-1. Fill in the name, registration number, assignment title and submission URL.
-2. Click **Submit Assignment**.
-3. If something is missing or the URL is invalid, validation messages are shown and nothing is saved.
-4. Valid submissions appear in the **Saved Submissions** table.
-
-## Running the Tests
-
-```bash
-python -m pytest -v
-```
-
-| Test | Input | Expected result |
+| Variable | Purpose | Value in the container |
 |---|---|---|
-| `test_valid_submission_is_saved_and_listed` | Complete details and a valid URL | Saved and shown in the list |
-| `test_missing_registration_number_is_rejected` | Empty registration number | Rejected with a validation message |
-| `test_invalid_url_is_rejected_and_not_saved` | Invalid submission URL | Rejected and not saved |
+| `DATA_DIR` | Directory that holds `submissions.json` | `/data` |
+| `PORT` | Port the portal listens on (`0.0.0.0`) | `5000` |
 
-The tests use a temporary data file, so they never touch real submissions.
+The tests use their own temporary directory and never write to the portal's real data.
 
-## Starting the Report Receiver
+## Project files
 
-The receiver is a small HTTP server that accepts the test report sent by the pipeline and saves it as `test-report.json`.
+| File | Purpose |
+|---|---|
+| `app.py`, `templates/`, `static/` | The Flask portal |
+| `tests/test_app.py` | The three automated tests |
+| `Dockerfile`, `.dockerignore` | Portal image |
+| `compose.yaml` | Portal service, test service and named volume |
+| `Jenkinsfile` | CI pipeline |
+| `jenkins/` | Jenkins image with the Docker CLI and Compose |
+
+## Method 1: Dockerfile
+
+Build the image:
 
 ```bash
-python receiver/receiver.py
+docker build -t assignment-portal:1.0 .
 ```
 
+Run the tests:
+
+```bash
+docker run --rm assignment-portal:1.0 python -m pytest -v
 ```
-Receiver listening on http://127.0.0.1:9000/report
+
+Start the portal at http://localhost:5000 :
+
+```bash
+docker run -d --name portal -p 5000:5000 -v portal-data:/data assignment-portal:1.0
 ```
 
-- Endpoint: `POST http://127.0.0.1:9000/report`
-- Output file: `receiver/test-report.json` (overwritten by each new report)
-- Keep this terminal open while pushing code.
+Check persistence. Save a submission, then replace the container:
 
-To send a report to a different address, set the `RECEIVER_URL` environment variable before running `scripts/send_report.py`.
+```bash
+docker rm -f portal
+docker run -d --name portal -p 5000:5000 -v portal-data:/data assignment-portal:1.0
+```
 
-## CI Pipeline
+The submission is still listed. Remove this container before using Method 2, because both use port 5000:
 
-The workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on **every push** and has two jobs.
+```bash
+docker rm -f portal
+```
 
-### `test` job (self-hosted runner)
+![Tests in a container](docs/screenshots/01-docker-build-and-test.png)
+![Submission saved](docs/screenshots/02-docker-submission-saved.png)
+![Container removed](docs/screenshots/03-docker-container-removed.png)
+![Submission still listed](docs/screenshots/04-docker-submission-survives.png)
+![Named volume](docs/screenshots/05-docker-volume.png)
 
-| Step | Description |
+## Method 2: Docker Compose
+
+Build and start the portal:
+
+```bash
+docker compose up -d --build
+```
+
+Run the tests:
+
+```bash
+docker compose run --rm tests
+```
+
+Check persistence:
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+`docker compose down` removes the container and network but keeps the named volume `assignment-portal-data`. `docker compose down -v` also deletes the volume, so all saved submissions would be lost.
+
+![Portal and tests](docs/screenshots/06-compose-up-and-tests.png)
+![Submission saved](docs/screenshots/07-compose-submission-saved.png)
+![Down and up](docs/screenshots/08-compose-down-up.png)
+![Submissions still listed](docs/screenshots/09-compose-submission-survives.png)
+
+## Jenkins setup
+
+Start Jenkins at http://localhost:8082 :
+
+```bash
+docker compose -f jenkins/compose.yaml up -d --build
+docker compose -f jenkins/compose.yaml exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+```
+
+The Jenkins container uses the host's Docker engine through the mounted Docker socket.
+
+Create a Pipeline job:
+
+- Trigger: **GitHub hook trigger for GITScm polling**
+- Definition: **Pipeline script from SCM**, Git, branch `*/main`, script path `Jenkinsfile`
+- Credential: username and access token for Docker Hub, stored in Jenkins with the ID `dockerhub`
+
+### Webhook
+
+GitHub cannot reach Jenkins on localhost, so a [smee.io](https://smee.io) channel relays the webhook. Keep this running:
+
+```bash
+docker run --rm -it --network portal-jenkins_default node:lts-alpine npx -y smee-client -u <SMEE_URL> -t "http://jenkins:8080/github-webhook/?relay=smee"
+```
+
+In the GitHub repository settings, add a webhook with the smee URL, content type `application/json` and the push event.
+
+![Webhook deliveries](docs/screenshots/10-webhook-delivery.png)
+![Webhook relay](docs/screenshots/11-webhook-relay.png)
+
+## Pipeline
+
+| Stage | What it does |
 |---|---|
-| Checkout | Fetches the pushed revision |
-| Install dependencies | `python -m pip install -r requirements.txt` |
-| Run tests | `python -m pytest -v --junitxml=report.xml`. A failed test fails this step and the job |
-| Send report to receiver | `python scripts/send_report.py` with `if: always()`, so it runs for passing and failing runs |
-| Email report | Emails the summary and `report.json` with `if: always()` |
+| Docker Info | Prints `docker version` and `docker compose version` |
+| Build | Builds the image and tags it with the build number |
+| Test with Docker | Runs the tests with `docker run` in that image |
+| Test with Compose | Runs the same tests through the Compose test service |
+| Push to Docker Hub | Pushes the tested image, tagged with the commit SHA |
+| Deploy | Updates the portal with Docker Compose on the same volume |
+| Verify Deployment | Waits until the portal is healthy and answers an HTTP request |
 
-### `deploy` job (bonus)
+A failing test fails the build and skips every later stage, so the running portal and its data stay unchanged. Test results are published as JUnit reports, and test containers are removed after every run.
 
-Runs only when the `test` job succeeds (`needs: test`) **and** the branch is `main`. If any test fails, the deploy job is skipped and the previously published page stays unchanged.
+## Demonstration
 
-## Self-Hosted Runner Setup
+### 1. Passing push
 
-1. In the repository, go to **Settings → Actions → Runners → New self-hosted runner** and choose your OS.
-2. Run the download and configure commands shown on that page, for example on Windows:
+![Build 2 passed](docs/screenshots/12-build-2-passed.png)
 
-   ```powershell
-   cd C:\
-   mkdir actions-runner; cd actions-runner
-   # download and extract the runner package (commands shown by GitHub)
-   ./config.cmd --url https://github.com/Javeria-05/assignment-portal --token <TOKEN_FROM_GITHUB>
-   ```
+### 2. Defect: build fails, Deploy is skipped, portal unchanged
 
-3. Press Enter for the default answers. Answer **N** when asked to run as a service.
-4. Start the runner:
+![Build 3 failed](docs/screenshots/13-build-3-failed.png)
+![Deploy skipped](docs/screenshots/14-build-3-deploy-skipped.png)
+![Same container still running](docs/screenshots/15-portal-unchanged-container.png)
+![Submission still listed](docs/screenshots/16-portal-unchanged-data.png)
 
-   ```powershell
-   ./run.cmd
-   ```
+### 3. Fix: build passes, portal redeployed, data kept
 
-   `Listening for Jobs` confirms that it is ready. Keep this window open.
+![Build 4 passed](docs/screenshots/17-build-4-fixed.png)
+![Submission still listed](docs/screenshots/18-portal-after-fix.png)
+![Volume list](docs/screenshots/19-volume-ls.png)
+![Volume details](docs/screenshots/20-volume-inspect.png)
 
-> The registration token is shown by GitHub and expires quickly. Never commit it or share it.
+## Bonus
 
-## Test Report Format
+### Docker Hub
 
-`receiver/test-report.json` contains the run information and the real test results:
+Images are pushed to https://hub.docker.com/r/javeria05/assignment-portal with the commit SHA as the tag. The token is kept in the Jenkins credentials store.
 
-```json
-{
-  "repository": "Javeria-05/assignment-portal",
-  "branch": "main",
-  "commit_sha": "<full commit SHA>",
-  "pipeline_run_id": "<GitHub run id>",
-  "timestamp": "2026-10-29T05:56:38+00:00",
-  "tests": [
-    {
-      "name": "test_valid_submission_is_saved_and_listed",
-      "result": "passed",
-      "failure_message": null
-    },
-    {
-      "name": "test_missing_registration_number_is_rejected",
-      "result": "failed",
-      "failure_message": "assertion error text ..."
-    },
-    {
-      "name": "test_invalid_url_is_rejected_and_not_saved",
-      "result": "passed",
-      "failure_message": null
-    }
-  ],
-  "total": 3,
-  "passed": 2,
-  "failed": 1,
-  "overall_status": "failed"
-}
-```
+![Build 5 passed](docs/screenshots/21-build-5-passed.png)
+![Jenkins credential](docs/screenshots/23-jenkins-credential.png)
+![Docker Hub tags](docs/screenshots/24-docker-hub.png)
 
-The report is built from the actual pytest results (`report.xml`), and is delivered for **both passing and failing runs**.
+### Health-checked deployment
 
-## Bonus Features
+![Healthy and HTTP 200](docs/screenshots/22-health-check.png)
 
-### Conditional deployment to GitHub Pages
+## Midterm files
 
-- The static demo in `site/` is published to **https://javeria-05.github.io/assignment-portal/**.
-- It is deployed only after a push to `main` **and** only when all tests pass.
-- GitHub Pages hosts static files only, so the demo keeps its data in the browser; the Flask backend is not deployed.
-- Setup: **Settings → Pages → Source: GitHub Actions**.
-
-### Email report
-
-After every run (passing or failing), an email is sent with the commit identifier, the overall result, the test counts and each test result, with `report.json` attached.
-
-Credentials are never stored in the code. Add these **repository secrets** (Settings → Secrets and variables → Actions):
-
-| Secret | Value |
-|---|---|
-| `MAIL_USERNAME` | Gmail address used to send |
-| `MAIL_PASSWORD` | Google **App Password** (needs 2-Step Verification) |
-| `MAIL_TO` | Address that receives the report |
-
-## Demo Workflow
-
-1. **Passing run:** push a correct revision. The pipeline is green, `test-report.json` shows `overall_status: passed`, and the demo is deployed.
-2. **Failing run:** disable the registration number check in `validate()` in `app.py` and push. `test_missing_registration_number_is_rejected` fails, the pipeline is red, `test-report.json` is updated with `overall_status: failed` and the failure message, and the deploy job is skipped.
-3. **Fix:** restore the check and push. The pipeline is green again and the report shows `passed`.
-
-Before each demo, start the receiver (`python receiver/receiver.py`) and the runner (`./run.cmd`).
-
-## Troubleshooting
-
-| Problem | Likely cause and fix |
-|---|---|
-| Run stays **Queued** | The runner is not running. Start it with `./run.cmd` |
-| Run fails at **Send report** | The receiver is not running. Start `python receiver/receiver.py` |
-| Email step fails | Check the three secrets and use a Google App Password, not the account password |
-| Pages deploy fails | Set **Settings → Pages → Source** to *GitHub Actions* (the repository must be public on a free plan) |
-
-## Author
-
-**Javeria Irum** - FA23-BSE-063
-CSC418 DevOps - Lab Midterm Examination
+The GitHub Actions workflow, `receiver/`, `scripts/` and `site/` are kept from the lab midterm and are not part of this pipeline.
